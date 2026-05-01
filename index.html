@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>곰탱이 계산기</title>
+  
+  <style>
+@import url('https://cdn.jsdelivr.net/gh/MonadABXY/mona-font/web/mona.css');
+    :root {
+      --bg:         #1a1a2e;
+      --panel:      #0f3460;
+      --accent:     #e94560;
+      --accent2:    #f5a623;
+      --green:      #4ecca3;
+      --blue:       #5b8def;
+      --text:       #eaeaea;
+      --dim:        #8a8aaa;
+      --card-back:  #1e2a4a;
+      --card-border:#2a3a6a;
+      --radius:     6px;
+      --cell: clamp(44px, calc((100vw - 80px) / 6), 56px);
+      --gap:  clamp(3px, 1vw, 5px);
+      --pad:  clamp(8px, 3vw, 14px);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Mona12', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex; align-items: flex-start; justify-content: center;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(91,141,239,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(91,141,239,.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .wrap {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 480px;
+      padding: var(--pad) var(--pad) 40px;
+      display: flex; flex-direction: column;
+      gap: clamp(7px, 2vw, 11px);
+    }
+
+    /* 헤더 */
+    .game-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 0 rgba(0,0,0,.4);
+    }
+    .header-title { display: flex; align-items: center; gap: 6px; }
+    .header-title h1 {
+      font-size: clamp(13px, 4vw, 17px);
+      color: var(--accent2);
+      text-shadow: 2px 2px 0 rgba(0,0,0,.5);
+    }
+    .bear-icon { font-size: clamp(14px, 4vw, 18px); animation: wiggle 2s infinite; }
+    .bear-icon:last-child { animation-delay: .3s; }
+    @keyframes wiggle {
+      0%,100% { transform: rotate(0deg); }
+      25% { transform: rotate(-8deg); }
+      75% { transform: rotate(8deg); }
+    }
+    .header-badge {
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--card-border);
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: clamp(9px, 2.5vw, 11px);
+      color: var(--accent);
+    }
+
+    /* 라운드 선택 */
+    .round-select-box {
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+    }
+    .round-select-label {
+      font-size: clamp(9px, 2.5vw, 11px);
+      color: var(--dim);
+      margin-bottom: 7px;
+      letter-spacing: .5px;
+    }
+    .round-btns {
+      display: flex; gap: 5px; flex-wrap: wrap;
+    }
+    .round-btn {
+     font-family: 'Mona12', monospace;
+      padding: 5px 0; width: calc((100% - 40px) / 9);
+      min-width: 30px;
+      background: var(--card-back);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+      color: var(--dim);
+      font-size: clamp(10px, 2.5vw, 12px);
+      cursor: pointer;
+      transition: all .12s;
+      text-align: center;
+      touch-action: manipulation;
+    }
+    .round-btn:hover { border-color: var(--blue); color: var(--text); }
+    .round-btn.active {
+      background: var(--accent2); color: #1a1000;
+      border-color: #c07a00;
+      box-shadow: 0 2px 0 #8a5000;
+    }
+    .round-info {
+      margin-top: 7px;
+      font-size: clamp(9px, 2.5vw, 11px);
+      color: var(--dim);
+    }
+    .round-info span { color: var(--accent); }
+    .round-info .ri-safe { color: var(--green); }
+
+    /* 안내 */
+    .guide-box {
+      padding: 8px 14px;
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+      font-size: clamp(9px, 2.5vw, 11px);
+      color: var(--dim);
+      line-height: 1.6;
+      text-align: center;
+    }
+    .guide-box strong { color: var(--text); }
+
+    /* 보드 */
+    .board-container { display: flex; justify-content: center; }
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(6, var(--cell));
+      grid-template-rows: repeat(6, var(--cell));
+      gap: var(--gap);
+    }
+
+    /* 카드 */
+    .card {
+      width: var(--cell); height: var(--cell);
+      position: relative;
+      border-radius: var(--radius);
+      border: 2px solid var(--card-border);
+      background: var(--card-back);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all .15s ease;
+      user-select: none;
+      flex-direction: column;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .card.st-unknown { background: var(--card-back); border-color: var(--card-border); }
+    .card.st-bear    {
+      background: #3d1a1a; border-color: var(--accent);
+      animation: danger-pulse 1.2s ease infinite;
+    }
+    .card.st-safe    { background: #0d2a1a; border-color: var(--green); }
+    .card.st-maybe   { background: #2a2200; border-color: var(--accent2); }
+    .card.st-safe-input   { background: #0d2a1a; border-color: var(--green); }
+    .card.st-bear-input   { background: #3d1a1a; border-color: var(--accent); }
+
+    @keyframes danger-pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(233,69,96,0); }
+      50%      { box-shadow: 0 0 8px 3px rgba(233,69,96,.3); }
+    }
+
+    .card-icon {
+      font-size: clamp(16px, 4.5vw, 20px);
+      line-height: 1;
+    }
+    .card-prob {
+      font-size: clamp(8px, 2.2vw, 10px);
+      font-weight: bold;
+      line-height: 1;
+    }
+    /* 확률 색상 */
+    .prob-hi  { color: var(--accent); }   /* 50%+ */
+    .prob-mid { color: var(--accent2); }  /* 25~49% */
+    .prob-lo  { color: var(--dim); }      /* <25% */
+    .prob-zero { color: var(--green); }   /* 0% */
+
+    /* 힌트 셀 */
+    .hint-cell {
+      width: var(--cell); height: var(--cell);
+      background: rgba(15,52,96,.85);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 2px;
+      transition: border-color .15s;
+    }
+    .hint-cell:focus-within { border-color: var(--blue); }
+    .hint-cell input {
+      width: 90%;
+      background: transparent; border: none; outline: none;
+     font-family: 'Mona12', monospace;
+      font-size: clamp(9px, 2.5vw, 11px);
+      font-weight: bold;
+      text-align: center;
+      padding: 1px 0;
+    }
+    .hint-cell input.h-sum  { color: var(--green); }
+    .hint-cell input.h-bear { color: var(--accent); }
+    .hint-cell .h-label { font-size: 7px; color: var(--dim); }
+    .corner { width: var(--cell); height: var(--cell); }
+
+    /* 카드 클릭 모달 */
+    .card-modal-backdrop {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(10,10,30,.7);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .card-modal-backdrop.hidden { display: none; }
+    .card-modal {
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      width: 240px;
+      text-align: center;
+    }
+    .card-modal h3 {
+      font-size: 13px; color: var(--dim);
+      margin-bottom: 14px;
+    }
+    .val-btns {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 6px; margin-bottom: 12px;
+    }
+    .val-btn {
+     font-family: 'Mona12', monospace;
+      padding: 10px 4px;
+      border-radius: var(--radius);
+      border: 2px solid var(--card-border);
+      background: var(--card-back);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .1s;
+      touch-action: manipulation;
+    }
+    .val-btn.v-bear { color: var(--accent); }
+    .val-btn.v-2    { color: var(--blue); }
+    .val-btn.v-3    { color: var(--accent2); }
+    .val-btn:hover, .val-btn.selected {
+      border-color: var(--blue);
+      background: #1a2a4a;
+    }
+    .val-btn.selected.v-bear { border-color: var(--accent); background: #3d1a1a; }
+    .val-btn.selected.v-2    { border-color: var(--blue); background: #0a1a3a; }
+    .val-btn.selected.v-3    { border-color: var(--accent2); background: #2a1a00; }
+    .modal-btns { display: flex; gap: 6px; }
+    .btn-modal-ok {
+      flex: 2; padding: 9px;
+      background: var(--accent2); color: #1a1000;
+      border: 2px solid #c07a00;
+      border-radius: var(--radius);
+     font-family: 'Mona12', monospace;
+      font-size: 12px; font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-modal-ok:active { transform: translateY(1px); }
+    .btn-modal-cancel {
+      flex: 1; padding: 9px;
+      background: transparent; color: var(--dim);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+     font-family: 'Mona12', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-modal-clear {
+      flex: 1; padding: 9px;
+      background: transparent; color: var(--accent);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius);
+     font-family: 'Mona12', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* 버튼 */
+    .btn-row { display: flex; gap: 8px; }
+    button {
+     font-family: 'Mona12', monospace;  
+      cursor: pointer; border: none; outline: none;
+      border-radius: var(--radius);
+      transition: all .12s ease;
+      touch-action: manipulation;
+    }
+    .btn-solve {
+      flex: 2; padding: 12px;
+      background: var(--accent2); color: #1a1000;
+      font-size: clamp(12px, 3.5vw, 14px); font-weight: bold;
+      border: 2px solid #c07a00;
+      box-shadow: 0 4px 0 #8a5000;
+    }
+    .btn-solve:active { transform: translateY(2px); box-shadow: 0 2px 0 #8a5000; }
+    .btn-reset {
+      flex: 1; padding: 12px;
+      background: var(--panel); color: var(--dim);
+      font-size: clamp(11px, 3vw, 13px);
+      border: 2px solid var(--card-border);
+      box-shadow: 0 4px 0 rgba(0,0,0,.4);
+    }
+    .btn-reset:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+
+    /* 결과 */
+    .result-box {
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+      font-size: clamp(11px, 3vw, 13px);
+      color: var(--dim);
+      text-align: center;
+      line-height: 1.8;
+      display: none;
+    }
+    .result-box.show { display: block; }
+    .result-box strong { color: var(--text); }
+    .result-hint {
+      margin-top: 6px;
+      font-size: clamp(9px, 2.5vw, 11px);
+      color: var(--accent2);
+    }
+
+    /* 범례 */
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 5px 10px;
+      padding: 9px 12px;
+      background: var(--panel);
+      border: 2px solid var(--card-border);
+      border-radius: var(--radius);
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 5px;
+      font-size: clamp(9px, 2.5vw, 11px); color: var(--dim);
+    }
+    .ld { width: 11px; height: 11px; border-radius: 2px; border: 1.5px solid; flex-shrink: 0; }
+    .ld.bear   { background:#3d1a1a; border-color:var(--accent); }
+    .ld.safe   { background:#0d2a1a; border-color:var(--green); }
+    .ld.maybe  { background:#2a2200; border-color:var(--accent2); }
+    .ld.unk    { background:var(--card-back); border-color:var(--card-border); }
+
+    /* 토스트 */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(30,42,74,.95);
+      border: 2px solid var(--card-border);
+      color: var(--text); font-size: 12px;
+      padding: 9px 18px; border-radius: 30px;
+      opacity: 0; transition: all .25s ease;
+      pointer-events: none; white-space: nowrap;
+      z-index: 999; max-width: 90vw;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 360px) {
+      :root { --cell: 40px; --gap: 3px; }
+    }
+    @media (hover: hover) {
+      .card.st-unknown:hover { background: #2a3a6a; border-color: var(--blue); }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="game-header">
+    <div class="header-title">
+      <span class="bear-icon">🐻</span>
+      <h1>곰탱이 계산기</h1>
+      <span class="bear-icon">🐻</span>
+    </div>
+    <div class="header-badge">하하!</div>
+  </header>
+
+  <!-- 라운드 선택 -->
+  <div class="round-select-box">
+    <div class="round-select-label">▸ 라운드 선택</div>
+    <div class="round-btns" id="round-btns"></div>
+    <div class="round-info" id="round-info">라운드를 선택</div>
+  </div>
+
+  <!-- 안내 -->
+  <div class="guide-box">
+    카드 칸 클릭 → 뒤집힌 값 입력 &nbsp;|&nbsp; 힌트 칸에 <strong>합 / 🐻 수</strong> 입력<br>
+    분석 후 각 칸에 <strong>🐻 확률</strong>이 표시됨
+  </div>
+
+  <!-- 보드 -->
+  <div class="board-container">
+    <div class="board-grid" id="board-grid"></div>
+  </div>
+
+  <!-- 버튼 -->
+  <div class="btn-row">
+    <button class="btn-solve" onclick="solve()">🔍 확률 계산</button>
+    <button class="btn-reset" onclick="resetAll()">🗑 초기화</button>
+  </div>
+
+  <!-- 결과 -->
+  <div class="result-box" id="result-box"></div>
+
+  <!-- 범례 -->
+  <div class="legend">
+    <div class="legend-item"><div class="ld bear"></div>🐻 확정</div>
+    <div class="legend-item"><div class="ld safe"></div>안전 확정</div>
+    <div class="legend-item"><div class="ld maybe"></div>위험 의심</div>
+    <div class="legend-item"><div class="ld unk"></div>미확인</div>
+  </div>
+</div>
+
+<!-- 카드 클릭 모달 -->
+<div class="card-modal-backdrop hidden" id="card-modal-backdrop">
+  <div class="card-modal">
+    <h3 id="modal-title">뒤집은 카드 값을 선택해</h3>
+    <div class="val-btns">
+      <button class="val-btn v-bear" data-val="0" onclick="selectVal(0)">🐻<br><small>다투곰</small></button>
+      <button class="val-btn"        data-val="1" onclick="selectVal(1)">1<br><small>1점</small></button>
+      <button class="val-btn v-2"    data-val="2" onclick="selectVal(2)">2<br><small>2점</small></button>
+      <button class="val-btn v-3"    data-val="3" onclick="selectVal(3)">3<br><small>3점</small></button>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-modal-clear"  onclick="clearCard()">지우기</button>
+      <button class="btn-modal-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-modal-ok"     onclick="confirmCard()">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  라운드 설정 (ursaluna.js 와 동일)
+// ══════════════════════════════════════
+const GRID = 5
+const ROUND_CONFIG = [
+  { bears:3, twos:3, threes:1 },
+  { bears:4, twos:3, threes:2 },
+  { bears:4, twos:2, threes:3 },
+  { bears:5, twos:3, threes:2 },
+  { bears:5, twos:2, threes:3 },
+  { bears:6, twos:2, threes:3 },
+  { bears:6, twos:1, threes:4 },
+  { bears:7, twos:2, threes:3 },
+  { bears:8, twos:1, threes:3 },
+]
+const MAX_ROUND = ROUND_CONFIG.length
+
+// ── 상태 ──
+// null=미입력, 0=곰, 1~3=숫자
+const cardVals  = Array.from({length:GRID}, () => Array(GRID).fill(null))
+// unknown / bear / safe / maybe
+const cardState = Array.from({length:GRID}, () => Array(GRID).fill('unknown'))
+// 각 칸의 곰 확률 (0~1)
+const cardProb  = Array.from({length:GRID}, () => Array(GRID).fill(null))
+
+let currentRound = null  // 1~9
+let modalR = -1, modalC = -1, modalVal = null
+
+// ── 라운드 버튼 빌드 ──
+function buildRoundBtns() {
+  const wrap = document.getElementById('round-btns')
+  wrap.innerHTML = ''
+  for (let i = 1; i <= MAX_ROUND; i++) {
+    const btn = document.createElement('button')
+    btn.className = 'round-btn'
+    btn.textContent = i
+    btn.onclick = () => selectRound(i)
+    wrap.appendChild(btn)
+  }
+}
+
+function selectRound(r) {
+  currentRound = r
+  document.querySelectorAll('.round-btn').forEach((b,i) => {
+    b.classList.toggle('active', i+1 === r)
+  })
+  const cfg = ROUND_CONFIG[r-1]
+  const ones = GRID*GRID - cfg.bears - cfg.twos - cfg.threes
+  document.getElementById('round-info').innerHTML =
+    `🐻 <span>${cfg.bears}마리</span> &nbsp; 1: <span class="ri-safe">${ones}개</span> &nbsp; 2: <span class="ri-safe">${cfg.twos}개</span> &nbsp; 3: <span class="ri-safe">${cfg.threes}개</span>`
+  resetAll(true)
+}
+
+// ── 보드 생성 ──
+function buildBoard() {
+  const grid = document.getElementById('board-grid')
+  grid.innerHTML = ''
+  for (let r = 0; r < GRID; r++) {
+    for (let c = 0; c < GRID; c++) grid.appendChild(makeCard(r, c))
+    grid.appendChild(makeHintCell(`rsum-${r}`, `rbear-${r}`))
+  }
+  for (let c = 0; c < GRID; c++) grid.appendChild(makeHintCell(`csum-${c}`, `cbear-${c}`))
+  const corner = document.createElement('div'); corner.className = 'corner'
+  grid.appendChild(corner)
+}
+
+function makeCard(r, c) {
+  const div = document.createElement('div')
+  div.className = 'card st-unknown'
+  div.id = `card-${r}-${c}`
+  div.addEventListener('click', () => openModal(r, c))
+  return div
+}
+
+function renderCard(r, c) {
+  const div = document.getElementById(`card-${r}-${c}`)
+  if (!div) return
+  const val  = cardVals[r][c]
+  const st   = cardState[r][c]
+  const prob = cardProb[r][c]
+
+  // class
+  let cls = 'card '
+  if (val === 0)    cls += 'st-bear-input'
+  else if (val !== null) cls += 'st-safe-input'
+  else              cls += `st-${st}`
+  div.className = cls
+
+  if (val === 0) {
+    div.innerHTML = `<div class="card-icon">🐻</div>`
+  } else if (val !== null) {
+    const c2 = val === 2 ? 'prob-lo' : val === 3 ? 'prob-mid' : ''
+    div.innerHTML = `<div class="card-icon" style="color:${val===2?'var(--blue)':val===3?'var(--accent2)':'var(--dim)'};font-size:clamp(14px,4vw,18px)">${val}</div>`
+  } else if (st === 'bear') {
+    div.innerHTML = `<div class="card-icon">🐻</div>`
+  } else if (st === 'safe') {
+    div.innerHTML = `<div class="card-icon" style="color:var(--green);font-size:clamp(12px,3.5vw,16px)">✓</div>`
+  } else if (prob !== null) {
+    // 확률 표시
+    const pct = Math.round(prob * 100)
+    let cls2 = pct >= 50 ? 'prob-hi' : pct >= 25 ? 'prob-mid' : pct === 0 ? 'prob-zero' : 'prob-lo'
+    if (st === 'maybe') cls2 = 'prob-hi'
+    div.innerHTML = `
+      <div class="card-icon" style="color:rgba(255,255,255,.1);font-size:clamp(12px,3.5vw,16px)">?</div>
+      <div class="card-prob ${cls2}">${pct}%</div>`
+  } else {
+    div.innerHTML = `<div class="card-icon" style="color:rgba(255,255,255,.12);font-size:clamp(14px,4vw,18px)">?</div>`
+  }
+}
+
+function makeHintCell(sumId, bearId) {
+  const div = document.createElement('div')
+  div.className = 'hint-cell'
+  const s = document.createElement('input')
+  s.type='number'; s.min=0; s.max=15; s.id=sumId; s.className='h-sum'; s.placeholder='합'
+  s.addEventListener('keydown', e => { if(e.key==='Enter') solve() })
+  const b = document.createElement('input')
+  b.type='number'; b.min=0; b.max=5; b.id=bearId; b.className='h-bear'; b.placeholder='🐻'
+  b.addEventListener('keydown', e => { if(e.key==='Enter') solve() })
+  const lbl = document.createElement('div')
+  lbl.className = 'h-label'; lbl.textContent = '합/곰'
+  div.appendChild(s); div.appendChild(b); div.appendChild(lbl)
+  div.addEventListener('click', e => { if(e.target===div) s.focus() })
+  return div
+}
+
+// ── 모달 ──
+function openModal(r, c) {
+  modalR = r; modalC = c
+  modalVal = cardVals[r][c]
+  document.getElementById('modal-title').textContent = `(${r+1}행 ${c+1}열) 카드 값`
+  // 선택 표시 초기화
+  document.querySelectorAll('.val-btn').forEach(b => {
+    b.classList.remove('selected')
+    if (Number(b.dataset.val) === modalVal) b.classList.add('selected')
+  })
+  document.getElementById('card-modal-backdrop').classList.remove('hidden')
+}
+function closeModal() {
+  document.getElementById('card-modal-backdrop').classList.add('hidden')
+}
+function selectVal(v) {
+  modalVal = v
+  document.querySelectorAll('.val-btn').forEach(b => {
+    b.classList.remove('selected')
+    if (Number(b.dataset.val) === v) b.classList.add('selected')
+  })
+}
+function clearCard() {
+  if (modalR < 0) return
+  cardVals[modalR][modalC] = null
+  cardState[modalR][modalC] = 'unknown'
+  cardProb[modalR][modalC] = null
+  renderCard(modalR, modalC)
+  closeModal()
+}
+function confirmCard() {
+  if (modalR < 0 || modalVal === null) { closeModal(); return }
+  cardVals[modalR][modalC] = modalVal
+  cardState[modalR][modalC] = modalVal === 0 ? 'bear' : 'safe'
+  cardProb[modalR][modalC] = null
+  renderCard(modalR, modalC)
+  closeModal()
+}
+
+// ══════════════════════════════════════
+//  솔버 — 정확한 조합 기반 확률 계산
+// ══════════════════════════════════════
+function getHint(id) {
+  const el = document.getElementById(id)
+  if (!el || el.value==='') return null
+  const v = parseInt(el.value); return isNaN(v) ? null : v
+}
+function setHint(id, v) { const el=document.getElementById(id); if(el) el.value=v }
+
+function solve() {
+  if (!currentRound) { showToast('라운드를 먼저 선택해줘'); return }
+  const cfg = ROUND_CONFIG[currentRound - 1]
+
+  // 이미 알려진 칸 수 계산
+  const knownBears = cardVals.flat().filter(v => v === 0).length
+  const knownSafe  = cardVals.flat().filter(v => v !== null && v !== 0).length
+  const remainBears = cfg.bears - knownBears  // 아직 못 찾은 곰 수
+  const totalUnk    = GRID*GRID - knownBears - knownSafe  // 미지 칸 수
+
+  if (remainBears < 0) { showToast(`곰이 ${cfg.bears}마리인데 너무 많이 입력됐어`); return }
+
+  // 힌트 읽기
+  const rowSum  = Array.from({length:GRID}, (_,r) => getHint(`rsum-${r}`))
+  const rowBear = Array.from({length:GRID}, (_,r) => getHint(`rbear-${r}`))
+  const colSum  = Array.from({length:GRID}, (_,c) => getHint(`csum-${c}`))
+  const colBear = Array.from({length:GRID}, (_,c) => getHint(`cbear-${c}`))
+
+  // ── 상태 초기화 (직접 입력 칸 제외) ──
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) {
+    if (cardVals[r][c] === null) {
+      cardState[r][c] = 'unknown'
+      cardProb[r][c] = null
+    }
+  }
+
+  // ── 1. 제약 전파로 확정 먼저 ──
+  let changed = true, iter = 0
+  while (changed && iter < 30) {
+    changed = false; iter++
+    for (let r=0;r<GRID;r++) {
+      const res = inferLine(r, null, rowSum[r], rowBear[r])
+      if (res) for (let c=0;c<GRID;c++) if (applyInfer(r,c,res[c])) changed=true
+    }
+    for (let c=0;c<GRID;c++) {
+      const res = inferLine(null, c, colSum[c], colBear[c])
+      if (res) for (let r=0;r<GRID;r++) if (applyInfer(r,c,res[r])) changed=true
+    }
+  }
+
+  // ── 2. 미지 칸 목록 수집 ──
+  const unkCells = []
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) {
+    if (cardVals[r][c] === null && cardState[r][c] === 'unknown') unkCells.push([r,c])
+  }
+
+  // 남은 곰 수 재계산 (제약전파 후)
+  const confirmedBears = cardState.flat().filter(s=>s==='bear').length
+    + cardVals.flat().filter(v=>v===0).length
+  const inputBearCount = cardVals.flat().filter(v=>v===0).length
+  // 실제 미지 칸에 배치해야 할 곰 수
+  const confirmedInferBears = countStateFlat('bear')
+  const totalBearsLeft = cfg.bears - inputBearCount - confirmedInferBears
+
+  if (totalBearsLeft < 0 || totalBearsLeft > unkCells.length) {
+    // 모순이거나 완전히 결정됨
+    calcSimpleProb(unkCells, totalBearsLeft < 0 ? 0 : totalBearsLeft, rowBear, colBear)
+    refreshAll(); showResult(cfg); return
+  }
+
+  // ── 3. 조합 기반 정확한 확률 계산 ──
+  // 가능한 곰 배치 수 세기: 각 미지 칸에 대한 hitCount
+  const hitCount = new Map()
+  unkCells.forEach(([r,c]) => hitCount.set(`${r},${c}`, 0))
+
+  // 행/열 제약을 고려한 열거
+  // 미지 칸이 많으면 (> 15개) 근사 확률 사용
+  let totalConfigs = 0
+
+  if (unkCells.length <= 15) {
+    // 정확한 열거
+    totalConfigs = enumerate(unkCells, totalBearsLeft, 0, [], hitCount, rowBear, colBear)
+  } else {
+    // 근사: 각 행/열 독립 확률의 기하평균
+    calcSimpleProb(unkCells, totalBearsLeft, rowBear, colBear)
+    refreshAll(); showResult(cfg); return
+  }
+
+  if (totalConfigs === 0) {
+    // 힌트 모순 → 단순 균등 확률
+    calcSimpleProb(unkCells, totalBearsLeft, rowBear, colBear)
+  } else {
+    unkCells.forEach(([r,c]) => {
+      const key = `${r},${c}`
+      cardProb[r][c] = hitCount.get(key) / totalConfigs
+      if (cardProb[r][c] >= 0.98) { cardState[r][c]='bear';  cardProb[r][c]=null }
+      else if (cardProb[r][c] <= 0.02) { cardState[r][c]='safe'; cardProb[r][c]=null }
+      else if (cardProb[r][c] >= 0.5)  cardState[r][c]='maybe'
+    })
+  }
+
+  refreshAll()
+  showResult(cfg)
+}
+
+function countStateFlat(st) {
+  let n = 0
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++)
+    if (cardVals[r][c]===null && cardState[r][c]===st) n++
+  return n
+}
+
+// 조합 열거 + 행/열 곰 수 힌트 검증
+function enumerate(pool, need, start, chosen, hitCount, rowBear, colBear) {
+  if (chosen.length === need) {
+    // 힌트 검증
+    if (!validateHints(chosen, pool, rowBear, colBear)) return 0
+    chosen.forEach(([r,c]) => hitCount.set(`${r},${c}`, hitCount.get(`${r},${c}`) + 1))
+    return 1
+  }
+  if (start >= pool.length) return 0
+  if (pool.length - start < need - chosen.length) return 0
+
+  const [r, c] = pool[start]
+  let total = 0
+
+  // 이 칸을 곰으로
+  chosen.push([r,c])
+  total += enumerate(pool, need, start+1, chosen, hitCount, rowBear, colBear)
+  chosen.pop()
+
+  // 이 칸을 안전으로
+  total += enumerate(pool, need, start+1, chosen, hitCount, rowBear, colBear)
+
+  return total
+}
+
+// 주어진 배치가 행/열 힌트를 만족하는지 검사
+function validateHints(bearCells, unkPool, rowBear, colBear) {
+  // 각 행/열 곰 수 계산
+  // = 확정 입력 곰 + 추론 확정 곰 + 이번 배치 곰
+  for (let r=0;r<GRID;r++) {
+    if (rowBear[r] === null) continue
+    const inputB = cardVals[r].filter(v=>v===0).length
+    const inferB = Array.from({length:GRID}, (_,c) =>
+      cardVals[r][c]===null && cardState[r][c]==='bear' ? 1 : 0).reduce((a,b)=>a+b,0)
+    const newB = bearCells.filter(([br,_]) => br===r).length
+    if (inputB + inferB + newB !== rowBear[r]) return false
+  }
+  for (let c=0;c<GRID;c++) {
+    if (colBear[c] === null) continue
+    const inputB = board_col(c).filter(v=>v===0).length
+    const inferB = Array.from({length:GRID}, (_,r) =>
+      cardVals[r][c]===null && cardState[r][c]==='bear' ? 1 : 0).reduce((a,b)=>a+b,0)
+    const newB = bearCells.filter(([_,bc]) => bc===c).length
+    if (inputB + inferB + newB !== colBear[c]) return false
+  }
+  return true
+}
+
+function board_col(c) {
+  return Array.from({length:GRID}, (_,r) => cardVals[r][c])
+}
+
+// 근사 확률 (미지 칸이 많을 때)
+function calcSimpleProb(unkCells, bearLeft, rowBear, colBear) {
+  const n = unkCells.length
+  if (n === 0) return
+  unkCells.forEach(([r,c]) => {
+    // 행 확률
+    let pRow = bearLeft / n
+    if (rowBear[r] !== null) {
+      const rowUnk  = Array.from({length:GRID},(_,cc)=>
+        cardVals[r][cc]===null && cardState[r][cc]==='unknown' ? 1 : 0).reduce((a,b)=>a+b,0)
+      const rowInfB = Array.from({length:GRID},(_,cc)=>
+        cardVals[r][cc]===0 || (cardVals[r][cc]===null&&cardState[r][cc]==='bear') ? 1 : 0).reduce((a,b)=>a+b,0)
+      pRow = rowUnk > 0 ? Math.max(0, Math.min(1, (rowBear[r]-rowInfB)/rowUnk)) : 0
+    }
+    // 열 확률
+    let pCol = bearLeft / n
+    if (colBear[c] !== null) {
+      const colUnk  = Array.from({length:GRID},(_,rr)=>
+        cardVals[rr][c]===null && cardState[rr][c]==='unknown' ? 1 : 0).reduce((a,b)=>a+b,0)
+      const colInfB = Array.from({length:GRID},(_,rr)=>
+        cardVals[rr][c]===0 || (cardVals[rr][c]===null&&cardState[rr][c]==='bear') ? 1 : 0).reduce((a,b)=>a+b,0)
+      pCol = colUnk > 0 ? Math.max(0, Math.min(1, (colBear[c]-colInfB)/colUnk)) : 0
+    }
+    const p = (pRow + pCol) / 2
+    cardProb[r][c] = p
+    if (p >= 0.98)      { cardState[r][c]='bear';  cardProb[r][c]=null }
+    else if (p <= 0.02) { cardState[r][c]='safe';  cardProb[r][c]=null }
+    else if (p >= 0.5)  cardState[r][c]='maybe'
+  })
+}
+
+// ── 제약전파 헬퍼 ──
+function inferLine(fixRow, fixCol, sumHint, bearHint) {
+  if (sumHint===null && bearHint===null) return null
+  const masks = Array.from({length:GRID}, (_,i) => {
+    const r = fixRow !== null ? fixRow : i
+    const c = fixCol !== null ? fixCol : i
+    const st = cardState[r][c]
+    const v  = cardVals[r][c]
+    if (v === 0 || st === 'bear') return -1
+    if (v !== null || st === 'safe') return 0
+    return null
+  })
+  if (bearHint === null) return null
+  const unknownIdx = masks.map((m,i)=>m===null?i:-1).filter(i=>i>=0)
+  const kBear = masks.filter(m=>m===-1).length
+  const need  = bearHint - kBear
+  if (need < 0 || need > unknownIdx.length) return null
+  const configs = []
+  enumerateSimple(unknownIdx, need, 0, [], configs)
+  if (configs.length === 0) return null
+  const alwaysBear = unknownIdx.filter(i => configs.every(cfg=>cfg.includes(i)))
+  const alwaysSafe = unknownIdx.filter(i => configs.every(cfg=>!cfg.includes(i)))
+  const result = Array(GRID).fill(null)
+  alwaysBear.forEach(i=>result[i]=-1)
+  alwaysSafe.forEach(i=>result[i]=0)
+  return result
+}
+
+function enumerateSimple(pool, need, start, chosen, out) {
+  if (chosen.length===need) { out.push([...chosen]); return }
+  if (start>=pool.length) return
+  if (pool.length-start < need-chosen.length) return
+  chosen.push(pool[start]); enumerateSimple(pool,need,start+1,chosen,out); chosen.pop()
+  enumerateSimple(pool,need,start+1,chosen,out)
+}
+
+function applyInfer(r, c, val) {
+  if (val===null) return false
+  if (cardVals[r][c]!==null) return false
+  if (val===-1 && cardState[r][c]!=='bear') { cardState[r][c]='bear'; return true }
+  if (val===0  && cardState[r][c]==='unknown') { cardState[r][c]='safe'; return true }
+  return false
+}
+
+// ── 전체 렌더 ──
+function refreshAll() {
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) renderCard(r,c)
+}
+
+function showResult(cfg) {
+  const bears  = cardState.flat().filter(s=>s==='bear').length + cardVals.flat().filter(v=>v===0).length
+  const safes  = cardState.flat().filter(s=>s==='safe').length + cardVals.flat().filter(v=>v!==null&&v!==0).length
+  const maybes = cardState.flat().filter(s=>s==='maybe').length
+  const unks   = GRID*GRID - bears - safes - maybes
+
+  // 가장 위험한 칸
+  let maxP = -1, maxR = -1, maxC = -1
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) {
+    if (cardProb[r][c] !== null && cardProb[r][c] > maxP) {
+      maxP = cardProb[r][c]; maxR = r; maxC = c
+    }
+  }
+
+  const box = document.getElementById('result-box')
+  box.className = 'result-box show'
+  let html = `🐻 확정: <strong>${bears}칸</strong> &nbsp;|&nbsp; ✅ 안전: <strong>${safes}칸</strong><br>⚠️ 의심: <strong>${maybes}칸</strong> &nbsp;|&nbsp; ❓ 미확인: <strong>${unks}칸</strong>`
+  if (maxP > 0.01) {
+    html += `<div class="result-hint">⚠️ 가장 위험한 칸: ${maxR+1}행 ${maxC+1}열 (🐻 확률 ${Math.round(maxP*100)}%)</div>`
+  }
+  box.innerHTML = html
+}
+
+function resetAll(keepRound=false) {
+  for (let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) {
+    cardVals[r][c]=null; cardState[r][c]='unknown'; cardProb[r][c]=null
+  }
+  for (let r=0;r<GRID;r++) { setHint(`rsum-${r}`,''); setHint(`rbear-${r}`,'') }
+  for (let c=0;c<GRID;c++) { setHint(`csum-${c}`,''); setHint(`cbear-${c}`,'') }
+  document.getElementById('result-box').className='result-box'
+  refreshAll()
+  if (!keepRound) showToast('초기화했어!')
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast')
+  t.textContent = msg
+  t.classList.add('show')
+  setTimeout(() => t.classList.remove('show'), 2500)
+}
+
+// 모달 바깥 클릭 닫기
+document.getElementById('card-modal-backdrop').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal()
+})
+
+buildRoundBtns()
+buildBoard()
+</script>
+</body>
+</html>
